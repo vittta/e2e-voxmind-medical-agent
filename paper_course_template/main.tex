@@ -60,6 +60,13 @@ This project studies executable reliability for Chinese spoken medical tool agen
 
 The main idea is to turn spoken tool use into an action-state problem. The model first emits a simple action token, such as \Wait, \AskConfirm, \CommitTool, \CancelPending, or \ReadTool. A semantic verifier checks whether the action is safe and consistent with the user request. A confirmation memory stores the pending tool call after confirmation, executes it only after a valid commit, and clears it when the user cancels. The final metrics are computed after execution, not only from the raw model output.
 
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth,trim=0 86bp 0 0,clip]{fig_action_state_framework_ai.png}
+    \caption{Action-state execution framework. The model emits an action token and optional tool arguments. The verifier and state machine decide whether the action may execute, wait, ask for confirmation, or clear pending state. Metrics are computed after execution.}
+    \label{fig:framework}
+\end{figure}
+
 The project makes three contributions.
 \begin{itemize}
     \item It defines executable reliability for Chinese spoken medical tool agents, with metrics for action accuracy, strict accuracy, tool mismatch, argument mismatch, unsafe execution, and state clearing.
@@ -170,13 +177,6 @@ The benchmark uses several metrics because one number is not enough for executab
 These metrics are computed after the executor runs, so evaluation measures what the system would do, not only what text or JSON the model produced.
 
 \section{Method}
-
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=0.96\textwidth,trim=0 86bp 0 0,clip]{fig_action_state_framework_ai.png}
-    \caption{Action-state execution framework. The model emits an action token and optional tool arguments. The verifier and state machine decide whether the action may execute, wait, ask for confirmation, or clear pending state. Metrics are computed after execution.}
-    \label{fig:framework}
-\end{figure}
 
 \subsection{Action-State Execution}
 
