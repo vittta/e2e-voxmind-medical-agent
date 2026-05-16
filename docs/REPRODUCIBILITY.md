@@ -8,6 +8,7 @@
 
 Release commits:
 
+- Initial public code release: see the first commit in this history
 - Model adapter: `0da1b462bd47a4a5107b90fba4e5fc82e2563cc3`
 - Dataset: `e40b2169ff84726ed58c90792a28f39eb8620fd6`
 
