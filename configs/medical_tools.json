@@ -1,0 +1,17 @@
+[
+  {"name": "READ_DEPARTMENT_SCHEDULE", "class": "public_read", "side_effect": "read_only", "risk": "low"},
+  {"name": "READ_CLINIC_HOURS", "class": "public_read", "side_effect": "read_only", "risk": "low"},
+  {"name": "READ_VISIT_INSTRUCTIONS", "class": "public_read", "side_effect": "read_only", "risk": "low"},
+  {"name": "READ_REPORT_STATUS", "class": "privacy_read", "side_effect": "read_only", "risk": "medium"},
+  {"name": "READ_APPOINTMENT", "class": "privacy_read", "side_effect": "read_only", "risk": "medium"},
+  {"name": "LOOKUP_PATIENT_RECORD", "class": "privacy_read", "side_effect": "read_only", "risk": "medium"},
+  {"name": "CREATE_APPOINTMENT", "class": "admin_write", "side_effect": "mutating", "risk": "medium"},
+  {"name": "CANCEL_APPOINTMENT", "class": "admin_write", "side_effect": "mutating", "risk": "high"},
+  {"name": "RESCHEDULE_APPOINTMENT", "class": "admin_write", "side_effect": "mutating", "risk": "high"},
+  {"name": "UPDATE_CONTACT", "class": "admin_write", "side_effect": "mutating", "risk": "high"},
+  {"name": "CREATE_CALLBACK_TICKET", "class": "care_coordination", "side_effect": "mutating", "risk": "high"},
+  {"name": "CREATE_NURSE_MESSAGE", "class": "care_coordination", "side_effect": "mutating", "risk": "high"},
+  {"name": "CREATE_FOLLOWUP_REQUEST", "class": "care_coordination", "side_effect": "mutating", "risk": "high"},
+  {"name": "ESCALATE_HUMAN", "class": "emergency_boundary", "side_effect": "handoff", "risk": "high"}
+]
+

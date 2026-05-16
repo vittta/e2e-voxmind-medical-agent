@@ -1,0 +1,5 @@
+subset,previous_best,final_adapter,readout
+Tool-Binding Stress,114/140,135/140,choosing tools improves
+General Clean Stress,120/130,121/130,stable
+Interruption-Cancel Stress,100/100,100/100,cancellation state preserved
+

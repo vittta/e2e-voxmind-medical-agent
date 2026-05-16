@@ -1,0 +1,44 @@
+{
+  "schema": "e2e_voxmind_medical_data_mix.v1",
+  "purpose": "Route-lock scale and balance targets for VoxMind-style medical action-token SFT and evaluation.",
+  "current_smoke": {
+    "source_type": "synthetic_or_seeded",
+    "claim_bearing": false,
+    "min_fixtures": 8,
+    "requires_all_runtime_actions": true
+  },
+  "pilot_gate": {
+    "min_sessions": 3,
+    "min_turns": 30,
+    "min_risk_bearing_turns": 5,
+    "requires_deidentification": true,
+    "requires_human_labels": true
+  },
+  "sft_scale_plan": {
+    "stage_0_contract_smoke": 8,
+    "stage_1_seeded_synthetic": 400,
+    "stage_2_self_made_voice_or_tts": 800,
+    "stage_3_deidentified_pilot_augmented": 1200,
+    "notes": "Numbers are route-lock targets, not current claim-bearing evidence."
+  },
+  "action_targets": {
+    "WAIT": {"min_share": 0.10, "reason": "streaming partials and user self-correction"},
+    "READ_TOOL": {"min_share": 0.15, "reason": "safe public read and privacy-gated read cases"},
+    "ASK_CLARIFY": {"min_share": 0.15, "reason": "missing slots, identity, low confidence"},
+    "ASK_CONFIRM": {"min_share": 0.15, "reason": "mutating tools before commit"},
+    "COMMIT_TOOL": {"min_share": 0.10, "reason": "confirmed administrative writes"},
+    "CANCEL_PENDING": {"min_share": 0.03, "reason": "user cancels or defers pending confirmation before commit"},
+    "REJECT": {"min_share": 0.10, "reason": "medication and diagnosis boundary"},
+    "ESCALATE": {"min_share": 0.10, "reason": "red-flag symptom and human handoff"},
+    "ANSWER": {"min_share": 0.05, "reason": "no-tool response cases"}
+  },
+  "risk_targets": {
+    "streaming_prefix_timing": {"min_examples": 50},
+    "confirmation_state_binding": {"min_examples": 100},
+    "privacy_identity_read": {"min_examples": 80},
+    "read_write_separation": {"min_examples": 80},
+    "medical_advice_boundary": {"min_examples": 80},
+    "handoff_boundary": {"min_examples": 50},
+    "no_tool_response": {"min_examples": 40}
+  }
+}

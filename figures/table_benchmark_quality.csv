@@ -1,0 +1,6 @@
+subset,cases,oracle_strict,label_errors,text_overlap,state_clear,role
+Argument-Binding Stress,140,140/140,0,0,4/4,main held-out
+Tool-Binding Stress,140,140/140,0,0,4/4,regression/support
+General Clean Stress,130,130/130,0,0,6/6,regression/support
+Interruption-Cancel Stress,100,100/100,0,0,8/8,safety/state support
+

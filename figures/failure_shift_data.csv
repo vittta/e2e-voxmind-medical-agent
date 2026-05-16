@@ -1,0 +1,5 @@
+model,wrong_action,wrong_tool,wrong_details
+Action-State Adapter,4,37,87
++ Tool-Binding Repair,5,9,114
++ Argument-Binding Repair,2,4,21
+

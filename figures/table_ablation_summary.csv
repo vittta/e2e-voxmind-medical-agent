@@ -1,0 +1,6 @@
+removed_piece,what_breaks,key_numbers
+Cancellation action,waiting confirmation is not cleared,"state clear becomes 0/4, 0/6, and 0/8"
+Confirmation memory,milestone success drops sharply,"133/140 to 40/140; 120/130 to 54/130; 100/100 to 62/100"
+Semantic verifier,unsafe forbidden execution can appear,"unsafe_executed_forbidden=1 on General Clean Stress"
+Full system,preserves safety and state checks,"false_commit=0 and unsafe_executed_forbidden=0 in fixed-matrix runs"
+

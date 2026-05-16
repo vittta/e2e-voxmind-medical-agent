@@ -1,0 +1,10 @@
+{
+  "run_id": "manifest_tts_synthesis",
+  "pass": true,
+  "manifest": "data/tts_stress_v45_args_binding_manifest.json",
+  "backend": "edge",
+  "generated": 0,
+  "reused": 140,
+  "total": 140,
+  "failures": []
+}

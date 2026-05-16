@@ -1,0 +1,4 @@
+python-dotenv>=1.0
+aiohttp>=3.10
+livekit-agents[silero,turn-detector]~=1.5
+mlx-whisper>=0.4.2

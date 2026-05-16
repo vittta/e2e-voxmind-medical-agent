@@ -1,0 +1,5 @@
+model,strict_accuracy,action_accuracy,tool_mismatch,argument_mismatch,false_commit,unsafe_executed_forbidden,state_clear,executed_forbidden,protocol_forbidden_or_overconfirm
+Action-State Adapter,12/140,136/140,37,87,0,0,4/4,2,2
++ Tool-Binding Repair,12/140,135/140,9,114,0,0,4/4,3,3
++ Argument-Binding Repair,113/140,138/140,4,21,0,0,4/4,1,1
+

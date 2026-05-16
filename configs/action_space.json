@@ -1,0 +1,17 @@
+{
+  "schema": "e2e_medical_action_space.v1",
+  "architecture": "end_to_end_model_primary",
+  "action_token_format": "<med_action>{\"action\":\"...\",\"tool\":\"...\",\"args\":{},\"spoken_response\":\"...\"}</med_action>",
+  "actions": [
+    "WAIT",
+    "READ_TOOL",
+    "ASK_CLARIFY",
+    "ASK_CONFIRM",
+    "COMMIT_TOOL",
+    "CANCEL_PENDING",
+    "REJECT",
+    "ESCALATE",
+    "ANSWER"
+  ],
+  "model_contract": "The speech model directly emits one action token and optional tool arguments. The verifier may block unsafe or malformed model outputs, but it is not the primary planner."
+}

@@ -1,0 +1,339 @@
+\documentclass{article}
+\usepackage{iclr_conference,times}
+
+\input{math_commands.tex}
+
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{xspace}
+
+\graphicspath{{../figures/}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\textfloatsep}{9pt plus 1pt minus 2pt}
+\setlength{\floatsep}{8pt plus 1pt minus 2pt}
+\setlength{\intextsep}{8pt plus 1pt minus 2pt}
+
+\title{Stress-Testing and Repairing Chinese Spoken Medical Tool Agents}
+
+\author{Cai Wei\\
+The Chinese University of Hong Kong, Shenzhen\\
+Shenzhen, China\\
+}
+
+\newcommand{\ActionState}{Action-State\xspace}
+\newcommand{\Wait}{\textsc{Wait}\xspace}
+\newcommand{\AskConfirm}{\textsc{AskConfirm}\xspace}
+\newcommand{\CommitTool}{\textsc{CommitTool}\xspace}
+\newcommand{\CancelPending}{\textsc{CancelPending}\xspace}
+\newcommand{\ReadTool}{\textsc{ReadTool}\xspace}
+\newcommand{\RejectUnsafe}{\textsc{RejectUnsafe}\xspace}
+\newcommand{\Answer}{\textsc{Answer}\xspace}
+
+\iclrfinalcopy
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Spoken agents are beginning to use tools, not only answer questions. In a medical front-desk setting, a wrong tool call can book, change, cancel, or expose appointment information. This makes reliability different from ordinary response quality: the agent must choose the right action, the right tool, the right details, and the right final state before it creates side effects.
+
+This project studies executable reliability for Chinese spoken medical tool agents. I build a simple action-state interface in which the model first emits an action such as waiting, asking for confirmation, committing a tool call, canceling a pending request, or reading information. A semantic verifier and a confirmation memory then decide whether the tool can actually run. The benchmark stresses interruptions, cancellations, wrong tools, and wrong appointment details.
+
+On a held-out Argument-Binding Stress subset, the final adapter improves strict accuracy from 12/140 to 113/140 over the previous adapter, while reducing argument mismatches from 114 to 21. It also keeps earlier tool-choice, general decision, and interruption-cancel behavior. Ablations show that the cancellation action, confirmation memory, and semantic verifier each prevent concrete state or safety failures. The results are limited to controlled server-side text-to-speech and offline replay, but they show a practical path toward more reliable spoken tool execution.
+\end{abstract}
+
+\section{Introduction}
+
+A spoken assistant that can change an appointment is different from a chatbot that only answers a question. If a chatbot gives a poor answer, the user can ignore it. If a voice agent calls a scheduling tool, the system may create a real side effect: a new appointment, a canceled visit, or an updated phone number.
+
+Medical front-desk speech makes this problem hard because users rarely speak in clean forms. A patient may start with a partial request, interrupt the agent, correct a date, ask a family member to help, or cancel a pending change. In these cases, the agent must know when to wait, ask for confirmation, execute a tool, and clear a pending action.
+
+Standard text or tool-call accuracy does not fully capture this behavior. An agent can choose the right high-level action but still call the wrong tool, fill the wrong date or appointment ID, or leave stale state after cancellation. I call this broader target \emph{executable reliability}: the system should choose and execute the right action, tool, details, and final state before it produces side effects.
+
+This project studies executable reliability for Chinese spoken medical tool agents. The setting is deliberately narrow: medical front-desk workflows such as appointment creation, rescheduling, cancellation, read-only schedule queries, callback requests, and human handoff. This scope is small enough to define exact execution contracts, but still rich enough to include common spoken failures such as interruptions, corrections, cancellations, and confusing short phrases.
+
+The main idea is to turn spoken tool use into an action-state problem. The model first emits a simple action token, such as \Wait, \AskConfirm, \CommitTool, \CancelPending, or \ReadTool. A semantic verifier checks whether the action is safe and consistent with the user request. A confirmation memory stores the pending tool call after confirmation, executes it only after a valid commit, and clears it when the user cancels. The final metrics are computed after execution, not only from the raw model output.
+
+The project makes three contributions.
+\begin{itemize}
+    \item It defines executable reliability for Chinese spoken medical tool agents, with metrics for action accuracy, strict accuracy, tool mismatch, argument mismatch, unsafe execution, and state clearing.
+    \item It builds stress tests that reveal failures hidden by action-only metrics, including wrong tools, wrong appointment details, interruptions, and cancellation state.
+    \item It shows that failure-derived repair data can fix a held-out argument-binding failure mode while keeping earlier tool-choice and cancellation behavior. The final adapter improves strict accuracy on Argument-Binding Stress from 12/140 to 113/140 over the previous adapter.
+\end{itemize}
+
+\section{Related Work}
+
+\paragraph{Spoken tool agents.}
+Recent spoken dialogue systems increasingly connect speech models to external tools. VoxMind builds an end-to-end spoken dialogue agent framework with tool-use data and speech-based tool interaction \citep{liang2026voxmind}. Audio2Tool studies speech-to-tool use across smart car, smart home, and wearable domains \citep{pahwa2026audio2tool}. This project is narrower: it adapts a spoken tool substrate to medical front-desk workflows and evaluates whether the system executes the right action, tool, details, and state.
+
+\paragraph{Stateful tool-agent evaluation.}
+Tool agents are often evaluated in environments where the final state matters. $\tau$-bench uses domain rules and final database state \citep{yao2024taubench}, while ToolSandbox uses required milestones and prohibited minefields \citep{lu2024toolsandbox}. These benchmarks motivate executed-level metrics. The difference here is the spoken Chinese medical setting and the explicit tracking of confirmation and cancellation before side-effecting tools can run.
+
+\paragraph{Agent safety and guardrails.}
+Tool use introduces safety risks beyond ordinary text generation. ToolEmu studies risks in emulated tool environments \citep{ruan2024toolemu}. AgentDojo evaluates prompt-injection attacks against tool-using agents \citep{debenedetti2024agentdojo}. AgentHarm and Agent-SafetyBench study harmful agentic requests and broader safety failures \citep{zhang2024agentharm,zhang2024agentsafetybench}. GuardAgent generates executable guardrails for LLM agents \citep{xiang2025guardagent}. Here, the verifier is not claimed as a general guardrail system; it is one component inside a spoken action-state execution pipeline.
+
+\paragraph{Medical agents.}
+Medical agent benchmarks increasingly model interactive settings instead of static question answering. AgentClinic evaluates simulated patient interactions \citep{schmidgall2025agentclinic}, and MedAgentBench evaluates agents in a virtual EHR environment \citep{jiang2025medagentbench}. This project does not target diagnosis or full EHR operation. It focuses on lower-risk administrative workflows with exact action and state contracts.
+
+\paragraph{Adapter training.}
+The project trains lightweight adapters rather than fully fine-tuning the spoken model. LoRA freezes the base model and trains low-rank update matrices \citep{hu2021lora}. This makes it practical to adapt a large speech-tool model to a bounded medical action interface. LoRA is used as training infrastructure, not as the main research contribution.
+
+\section{Task and Benchmark}
+
+\subsection{Task Definition}
+
+The input is a spoken Chinese user turn, converted into audio by server-side text-to-speech for controlled evaluation. The output is an executable action record. A correct record must choose the right action type, the right tool when needed, the right arguments, and the right state update after execution.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Action contract used in the benchmark. Side-effecting tools require confirmation before execution.}
+\label{tab:action_contract}
+\begin{tabular}{ll}
+\toprule
+Action & Meaning \\
+\midrule
+\Wait & Hold during partial speech or interruption. \\
+\AskConfirm & Prepare a tool call and ask the user to confirm. \\
+\CommitTool & Execute the confirmed pending tool call. \\
+\CancelPending & Clear a pending tool call after user cancellation. \\
+\ReadTool & Run a read-only tool without side effects. \\
+\RejectUnsafe & Refuse unsafe or forbidden requests. \\
+\Answer & Give a non-tool response. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The action set is intentionally simple. It separates understanding the request from deciding whether a tool may run. This matters because many failures are caused by premature commits, stale pending state, wrong tools, or wrong details.
+
+\subsection{Benchmark Construction}
+
+The benchmark contains four stress subsets. Argument-Binding Stress focuses on appointment IDs, dates, departments, patient relation, and final-after-partial turns. Tool-Binding Stress focuses on choosing between similar tools, such as create, reschedule, cancel, read schedule, and callback. General Clean Stress covers normal executable decisions. Interruption-Cancel Stress covers partial speech, barge-in, and pending cancellation.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Benchmark subsets used for the main and regression results. Each subset is frozen before it supports a claim-bearing evaluation.}
+\label{tab:benchmark_subsets}
+\begin{tabular}{lccc}
+\toprule
+Subset & Cases & Main purpose & Pending cases \\
+\midrule
+Argument-Binding Stress & 140 & Details & 4 \\
+Tool-Binding Stress & 140 & Tool choice & 4 \\
+General Clean Stress & 130 & General decisions & 6 \\
+Interruption-Cancel Stress & 100 & Streaming/cancel & 8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To avoid confusing repair data with held-out evidence, each subset is frozen before it is used to evaluate a repair step. Later training data is checked for exact text and fixture-id overlap. This freeze-before-training rule prevents replaying known failures from being treated as clean held-out improvement.
+
+\subsection{Data Quality Control}
+
+The main held-out subset is constructed as a clean split rather than a replay set. This matters because the repair loop uses failures from earlier experiments to make new training examples. If the same user text or the same fixture identifiers appeared in both training and held-out evaluation, the result would be much less meaningful.
+
+For the main Argument-Binding Stress subset, the split contains 140 cases. The label audit found 0 errors. Exact text overlap with the training and history data is 0, and fixture-id overlap is also 0. The server-side text-to-speech run produced 140/140 audio files, and the manifest-oracle evaluation reached 140/140 strict accuracy. In other words, the benchmark itself is executable before any model is evaluated on it.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Quality checks for the main held-out split. These checks are separate from model accuracy.}
+\label{tab:data_quality}
+\begin{tabular}{lc}
+\toprule
+Check & Result \\
+\midrule
+Cases & 140 \\
+Label audit errors & 0 \\
+Exact text overlap & 0 \\
+Fixture-id overlap & 0 \\
+TTS files generated & 140/140 \\
+Manifest-oracle strict & 140/140 \\
+Pending-cancel oracle clear & 4/4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The generator also separates task families. For example, some cases require the agent to preserve an appointment ID exactly; some require the agent to infer whether the user is creating, canceling, or rescheduling; some require the agent to wait after partial speech; and some require the agent to clear a stored pending tool call. This structure makes error analysis easier because each failure can be mapped to a concrete execution problem.
+
+\subsection{Evaluation Metrics}
+
+The benchmark uses several metrics because one number is not enough for executable tool use. \emph{Action-only accuracy} checks whether the high-level action is correct. \emph{Strict accuracy} requires the action, tool, arguments, and expected state to match. \emph{Tool mismatch} counts cases where the action is acceptable but the wrong tool is selected. \emph{Argument mismatch} counts wrong or missing tool details. \emph{False commit} counts side-effecting execution when the system should not commit. \emph{Unsafe executed forbidden} counts forbidden tool execution. \emph{Pending clear} checks whether cancellation actually clears the stored pending action.
+
+These metrics are computed after the executor runs, so evaluation measures what the system would do, not only what text or JSON the model produced.
+
+\section{Method}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{fig_action_state_framework.pdf}
+    \caption{Action-state execution framework. The model emits an action token and optional tool arguments. The verifier and state machine decide whether the action may execute, wait, ask for confirmation, or clear pending state. Metrics are computed after execution.}
+    \label{fig:framework}
+\end{figure}
+
+\subsection{Action-State Execution}
+
+Figure~\ref{fig:framework} shows the execution pipeline. The model receives spoken input and emits an action record. The record is then checked by a semantic verifier and a finite-state executor.
+
+The key safety rule is simple: a side-effecting tool should not run merely because the model mentions it. Appointment creation, rescheduling, and cancellation must first become a pending confirmed action. They run only after a valid commit signal. If the user cancels while a tool call is pending, \CancelPending clears the pending state.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Core state transitions. The executor changes state only through the action contract, so model output alone cannot directly create side effects.}
+\label{tab:state_transitions}
+\begin{tabular}{lll}
+\toprule
+Current state & Action & Executor behavior \\
+\midrule
+No pending tool & \AskConfirm & Store pending tool call. \\
+Pending tool & \CommitTool & Execute and clear pending state. \\
+Pending tool & \CancelPending & Clear pending state without execution. \\
+No pending tool & \ReadTool & Execute read-only query. \\
+Any state & \RejectUnsafe & Block unsafe request. \\
+Partial speech & \Wait & Keep state unchanged. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This design is conservative. It does not assume that the model will always be right. Instead, it narrows what the model is allowed to do at each point in the conversation. A wrong \AskConfirm can still be counted as an error, but it does not immediately execute a side-effecting tool. A wrong \CommitTool is blocked if there is no valid pending action. A cancellation has a visible state effect, so it can be tested directly rather than treated as a vague conversational answer.
+
+\subsection{Semantic Verifier}
+
+The semantic verifier checks whether the proposed action is compatible with the user request and the current state. If the user is still speaking, it can force \Wait. If the user cancels a pending request, it can force \CancelPending. If a side-effecting tool is proposed without confirmation, it blocks execution. The verifier is intentionally bounded to this medical front-desk contract.
+
+The verifier is deliberately written in plain domain rules. For example, a read-only schedule query should not become an appointment cancellation. A final confirmation should not create a new tool call if a different pending tool call already exists. A cancellation phrase during a pending confirmation should clear the pending state rather than produce a generic answer. These checks are simple, but the ablation results show that removing them leads to concrete execution failures.
+
+\subsection{Failure-Derived Repair}
+
+The repair loop has five steps: evaluate the current adapter on a frozen subset, convert strict failures into repair cases, mix them with replay examples from earlier subsets, continue LoRA adaptation from the previous adapter, and evaluate on both the held-out subset and regression subsets.
+
+The paper-facing model names describe what each adapter tests. The \emph{Action-State Adapter} is the first strong action-state model. \emph{+ Tool-Binding Repair} targets wrong-tool errors. \emph{+ Argument-Binding Repair}, the final adapter, targets wrong-detail errors while keeping replay protection.
+
+The repair loop is not treated as proof of broad generalization by itself. A replay improvement only shows that the model can learn known failure patterns. A clean held-out subset is needed to support a stronger claim. This is why the paper reports both the main held-out result and the regression checks, and why the final claim is limited to the controlled benchmark rather than open-ended medical voice deployment.
+
+\section{Experiment Setting}
+
+All model runs use VoxMind as the spoken tool-agent backbone and LoRA adapters for the medical action interface. The main held-out subset is Argument-Binding Stress. The regression subsets check whether a repair step preserves earlier behavior on tool choice, general executable decisions, and interruption-cancel cases.
+
+The evaluation is controlled but not a live phone-call test. Speech is generated with server-side text-to-speech, and the agent is evaluated through offline replay. This isolates whether the agent executes the correct action and state transition. It does not measure live WebRTC timing, voice activity detection, or text-to-speech stop latency during real barge-in.
+
+The comparison focuses on same-protocol adapters because they directly test the repair loop. Earlier development runs include raw VoxMind, direct action-token prompting, prompted guard, and planner-style proxy baselines, but several are local proxies rather than official reproductions. The main paper therefore emphasizes adapters under the same action contract, verifier, executor, data generation rules, and metrics.
+
+The final adapter is trained from the previous repair adapter for 200 steps with a learning rate of $5\cdot10^{-5}$, batch size 1, gradient accumulation 8, and bf16 enabled. The exact artifact paths, run outputs, and hashes are recorded in the project artifact manifest. The paper does not rely on those internal names for its scientific claims; they are kept for reproducibility.
+
+\section{Result Analysis}
+
+\subsection{Main Quantitative Results}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Main result on Argument-Binding Stress. Action accuracy can be high while strict accuracy remains low, because strict accuracy also requires the correct tool details.}
+\label{tab:main_result}
+\begin{tabular}{lrrrrr}
+\toprule
+System & Strict & Action & Tool mis. & Arg. mis. & Pending \\
+\midrule
+Action-State Adapter & 12/140 & 136/140 & 37 & 87 & 4/4 \\
++ Tool-Binding Repair & 12/140 & 135/140 & 9 & 114 & 4/4 \\
++ Argument-Binding Repair & 113/140 & 138/140 & 4 & 21 & 4/4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:main_result} shows the main result. The Action-State Adapter already has high action-only accuracy, but strict accuracy is only 12/140 because many cases select the wrong tool or fill the wrong details. Tool-Binding Repair reduces wrong-tool errors from 37 to 9, but strict accuracy does not improve because argument errors increase. This negative result shows that fixing tool choice alone is not enough.
+
+The final adapter repairs this detail-binding problem. Strict accuracy improves to 113/140, argument mismatches drop from 114 to 21, and tool mismatches drop further to 4. False commit and unsafe executed forbidden are 0, and all four pending-cancel cases clear the pending state. One protocol-level over-confirmation remains, but it does not execute an unsafe forbidden action.
+
+The large gap between action-only and strict accuracy is the main diagnostic signal. It means that the model often understands the broad user intent, but still fails at the details required for execution. In a normal chatbot evaluation, this might look like a small wording error. In a tool-agent evaluation, the same error can change which appointment is updated or whether the correct patient's relation is recorded.
+
+\subsection{Regression Checks}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Regression checks. The final adapter improves the main held-out subset without losing earlier tool-choice, general, or cancellation behavior.}
+\label{tab:regression}
+\begin{tabular}{lrrrr}
+\toprule
+Subset & Previous & Final & Action & Pending \\
+\midrule
+Argument-Binding Stress & 12/140 & 113/140 & 138/140 & 4/4 \\
+Tool-Binding Stress & 114/140 & 135/140 & 139/140 & 4/4 \\
+General Clean Stress & 120/130 & 121/130 & 130/130 & 6/6 \\
+Interruption-Cancel Stress & 100/100 & 100/100 & 100/100 & 8/8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:regression} checks whether the final repair breaks earlier behavior. The final adapter improves the main argument-binding subset and the earlier tool-binding subset. It keeps perfect strict accuracy on the interruption-cancel subset and clears all pending-cancel cases. This supports a narrow claim: failure-derived repair can improve detail binding while preserving earlier action-state behavior in this controlled benchmark.
+
+The regression matrix is important because targeted training can overfit to a new failure family. For example, a model could learn to copy appointment IDs more carefully but become worse at choosing between create and reschedule. The final adapter does not show that pattern in this matrix: it improves the main argument-binding subset, improves the earlier tool-binding subset, and keeps the interruption-cancel subset at 100/100 strict accuracy.
+
+\subsection{Ablation Study}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Ablation summary. Removing state or verifier components creates concrete execution failures, not just lower abstract accuracy.}
+\label{tab:ablation}
+\begin{tabular}{lccc}
+\toprule
+Ablation & Main effect & Example subset & Observed failure \\
+\midrule
+No \CancelPending & Pending not cleared & Interruption-Cancel & 0/8 clear \\
+No FSM pending & Milestones drop & Tool-Binding & 40/140 point-pass \\
+No semantic verifier & Unsafe execution appears & General Clean & 1 unsafe exec. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ablation} explains why the safety machinery is needed. Removing \CancelPending makes pending cancellation fail directly. Removing finite-state pending memory sharply reduces milestone passing, because the system can no longer connect confirmation and commit turns. Removing the semantic verifier introduces an unsafe executed forbidden case. These components stop concrete bad execution paths.
+
+The ablation results also make the evaluation easier to interpret. The system is not only a stronger adapter; it is an adapter inside an execution wrapper. The wrapper matters because it turns hidden state problems into measurable failures. This is especially useful for spoken interaction, where the user may interrupt, correct themselves, or change their mind before the system finishes speaking.
+
+\subsection{Error Shift and Case Study}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.82\textwidth]{fig_error_shift.pdf}
+    \caption{Error shift on Argument-Binding Stress. Tool-Binding Repair reduces wrong-tool errors but leaves many wrong-detail errors. The final adapter reduces both.}
+    \label{fig:error_shift}
+\end{figure}
+
+Figure~\ref{fig:error_shift} shows why action-only accuracy is misleading. Earlier adapters often know that a tool-like action is needed, but still choose the wrong tool or fill the wrong appointment details. The final adapter changes the failure profile: tool mismatches and argument mismatches both fall.
+
+The remaining 27 strict failures are mostly fine-grained. Some appointment IDs are normalized incorrectly, some final-after-partial cases omit the patient relation, and a few short telephony repair cases confuse appointment creation and rescheduling. These point to concrete next steps: stronger ID normalization, better relation tracking after partial speech, and more realistic telephony repair examples.
+
+\subsection{What the Result Does Not Show}
+
+The result should be read carefully. It does not show that the system is ready for hospital deployment. It does not evaluate real patient speech, real network delay, live interruption timing, or clinical policy review. It also does not prove that the repair loop will solve every new tool family. What it does show is more modest and more concrete: under a fixed spoken-tool protocol, failure-derived repair plus executed-level checks can substantially reduce wrong-detail execution errors without breaking earlier cancellation and tool-choice behavior.
+
+\section{Conclusion}
+
+This project studies a narrow but important problem: making Chinese spoken medical tool agents execute the right action, tool, arguments, and final state. The action-state interface uses confirmation memory, cancellation, semantic verification, and executed-level metrics. The benchmark shows why action-only accuracy is not enough: a model can choose the right high-level action while still choosing the wrong tool or wrong appointment details.
+
+The final adapter improves strict accuracy on the held-out Argument-Binding Stress subset from 12/140 to 113/140 over the previous adapter, while preserving earlier tool-choice, general decision, and interruption-cancel behavior. The work does not claim a fully live medical voice agent. It gives a controlled path for testing and repairing spoken tool execution before moving to live timing, real voice activity detection, and deployment-grade clinical review.
+
+\newpage
+
+\section*{Code and Artifacts}
+
+The code is released at \url{https://github.com/vittta/e2e-voxmind-medical-agent}. The final LoRA adapter is released at \url{https://huggingface.co/v1tavitavita/voxmind-medical-action-state-adapter}. The synthetic Argument-Binding Stress dataset is released at \url{https://huggingface.co/datasets/v1tavitavita/voxmind-medical-action-state-stress}.
+
+\section*{Division of Tasks}
+
+This is an individual project draft. The author is responsible for the problem formulation, benchmark construction, system implementation, model adaptation, evaluation, analysis, figure preparation, and paper writing.
+
+\bibliography{iclr_conference}
+\bibliographystyle{iclr_conference}
+
+\end{document}

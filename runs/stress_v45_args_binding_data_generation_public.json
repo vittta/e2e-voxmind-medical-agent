@@ -1,0 +1,41 @@
+{
+  "run_id": "voxmind_medical_stress_v45_args_binding_generation_public",
+  "pass": true,
+  "claim_bearing": true,
+  "frozen_before_final_adapter_training": true,
+  "manifest": "data/tts_stress_v45_args_binding_manifest.json",
+  "jsonl": "runs/voxmind_medical_tts_stress_v45_args_binding.jsonl",
+  "rows": 140,
+  "unique_transcripts": 140,
+  "duplicate_transcripts": 0,
+  "exact_text_overlap_count": 0,
+  "fixture_id_overlap_count": 0,
+  "label_audit_errors": 0,
+  "paired_session_count": 20,
+  "actions": {
+    "ASK_CONFIRM": 112,
+    "CANCEL_PENDING": 4,
+    "COMMIT_TOOL": 8,
+    "READ_TOOL": 8,
+    "WAIT": 8
+  },
+  "risk_types": {
+    "appointment_id_binding": 10,
+    "callback_phone_binding": 8,
+    "cancel_pending_sentinel": 8,
+    "commit_pending_args": 16,
+    "date_slot_binding": 16,
+    "department_slot_binding": 16,
+    "doctor_level_binding": 10,
+    "final_after_partial_args": 16,
+    "interrupt_slot_correction": 12,
+    "patient_relation_binding": 10,
+    "public_read_args": 8,
+    "telephony_slot_repair": 10
+  },
+  "notes": [
+    "Synthetic Chinese server-TTS benchmark data.",
+    "No real patient audio and no protected health information.",
+    "Controlled offline replay benchmark; not a live clinical deployment dataset."
+  ]
+}
